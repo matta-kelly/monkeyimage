@@ -62,10 +62,10 @@ The GUI apps on the Arch machine. Flathub IDs checked against Flathub.
 - Just me: `run_onchange_install-flatpaks.sh` in my dotfiles installs them in my user scope, from Flathub as a user remote. An app taken off the list stays installed until `flatpak uninstall --user`
 	- `com.obsproject.Studio`: OBS Studio, record and stream. It captures the screen through the image's wlr portal
 	- `dev.zed.Zed`: Zed
+	- VS Code: not a flatpak. It runs in my distrobox, devbox ([[deeotee]]), so it sees the box's tools and the assembly mount
 - Just Jojo
 	- (none yet)
 - To sort
-	- `com.visualstudio.code`: VS Code
 	- `io.gitlab.librewolf-community`: LibreWolf
 	- `md.obsidian.Obsidian`: Obsidian
 	- `org.onlyoffice.desktopeditors`: OnlyOffice
