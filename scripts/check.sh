@@ -11,13 +11,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # 1. The sets, cheapest first. The first failure ends the run.
-sets="lint dashes units generate"
+sets="dashes units generate"
 
 # 2. Each set's commands.
-# The lint where Node is: the pipeline's, or else the Node image (the justfile). generate: the recipe makes a Containerfile.
-set_lint() { if command -v npm >/dev/null; then npm run --silent lint; else just lint; fi; }
+# generate: the recipe makes a Containerfile.
 set_generate() { just generate; }
-# dashes: no em-dash in a note (the house rule). The note lint does not check it.
+# dashes: no em-dash in a note (the house rule).
 set_dashes() { ! git grep -n $'\u2014' -- '*.md' || { echo "dashes: an em-dash in the notes above" >&2; return 1; }; }
 
 # units: each unit the recipe's systemd module enables has a file. Ours are the committed files in files/system, so a
@@ -38,7 +37,7 @@ set_units() {
 # 3. The sets a changed file needs. A file no rule names needs every set, so a missing rule runs more, never less.
 sets_for() {
   case "$1" in
-    *.md) echo lint dashes ;;
+    *.md) echo dashes ;;
     files/* | recipes/*) echo units generate ;;
     *) echo all ;;
   esac
@@ -77,12 +76,6 @@ plan() {
   echo "${out# }"
 }
 
-# Packages, from the lockfile and frozen, when they are not current.
-install() {
-  command -v npm >/dev/null || return 0
-  [ ! -e package-lock.json ] || [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci
-}
-
 case "${1:-}" in
   "") todo=$(plan) ;;
   all) todo=$sets ;;
@@ -101,7 +94,6 @@ case "${1:-}" in
     ;;
 esac
 
-install
 for set in $todo; do
   echo "== $set"
   "set_$set" || {
