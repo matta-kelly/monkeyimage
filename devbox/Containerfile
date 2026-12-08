@@ -1,0 +1,42 @@
+# devbox: the operator's daily box, every dev tool in one image, entered with distrobox on the laptop and on the seat.
+# Universal Blue's Arch toolbox is the base: Arch made for distrobox, with paru. devbox.yml builds it every day and on a
+# change here, signs it with the repo's key (cosign.pub) and pushes it to ghcr.io/matta-kelly/devbox.
+# A tool goes here, never into a box by hand: a box is made again from this image.
+# hadolint ignore=DL3007
+FROM ghcr.io/ublue-os/arch-toolbox:latest
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# From Arch's repos, by what each is for. Arch is rolling, so no versions: the daily build takes the day's packages.
+RUN pacman -Syu --noconfirm --needed \
+      aws-cli-v2 hcloud kubectl helm helmfile terraform cloudflared openbao github-cli \
+      sops age bitwarden-cli \
+      nodejs npm pnpm go just go-task direnv jq mise uv git-filter-repo \
+      chromium \
+      vim btop ripgrep nmap imagemagick rclone immich-go trash-cli sshpass sshfs glow starship \
+ && rm -rf /var/cache/pacman/pkg/*
+
+# From the AUR: paru builds as a user, never as root, so a build user for this step only, which may run pacman through
+# sudo, as paru does. Each package checks its download's sha256.
+RUN useradd --create-home build \
+ && echo 'build ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/build \
+ && runuser -u build -- paru -S --noconfirm --needed --skipreview \
+      herdr-bin herdr-core-bin herdr-app-bin google-cloud-cli visual-studio-code-bin \
+ && userdel --remove build \
+ && rm /etc/sudoers.d/build \
+ && rm -rf /var/cache/pacman/pkg/*
+
+# playwright-core: Playwright's driver for the agents' browser scripts, which import it from
+# /usr/local/lib/playwright-core/current/package and launch /usr/bin/chromium (above). Pinned: the version and the
+# sha256 together, the seat's pin in dazoo's monkeybusiness releases.
+ARG PLAYWRIGHT_CORE=1.65.2
+ARG PLAYWRIGHT_CORE_SHA256=7430e43aaff66666975cef27e2268c670d79ad35da50215e654d9cb7be53643e
+RUN curl -fsSLo /tmp/playwright-core.tgz "https://registry.npmjs.org/playwright-core/-/playwright-core-${PLAYWRIGHT_CORE}.tgz" \
+ && echo "${PLAYWRIGHT_CORE_SHA256}  /tmp/playwright-core.tgz" | sha256sum -c - \
+ && mkdir -p "/usr/local/lib/playwright-core/${PLAYWRIGHT_CORE}" \
+ && tar -xzf /tmp/playwright-core.tgz -C "/usr/local/lib/playwright-core/${PLAYWRIGHT_CORE}" \
+ && ln -s "${PLAYWRIGHT_CORE}" /usr/local/lib/playwright-core/current \
+ && rm /tmp/playwright-core.tgz
+
+LABEL org.opencontainers.image.title="devbox" \
+      org.opencontainers.image.description="The operator's daily dev box: every dev tool, for distrobox" \
+      org.opencontainers.image.source="https://github.com/matta-kelly/monkeyimage"

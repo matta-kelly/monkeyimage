@@ -22,7 +22,7 @@ Basis: the Filesystem Hierarchy Standard (FHS), plus the OSTree split, which is 
 | `/etc`                      | system config: image defaults + local changes      | the image (`files/system/etc`) + local | [[machine]] (Updates and rollback) (3-way merge) |
 | `/var/lib/flatpak`          | GUI apps, system scope                             | [[monkeyflatpaks]]                     | `default-flatpaks`, at boot                      |
 | `~/.local/share/containers` | dev environments (rootless Podman)                 | each project's container               | per project                                      |
-| `~/.local/share/containers`: a distrobox | a person's daily box: their CLI and dev tools, in a mutable container that shares their home | an ini in the person's dotfiles (`~/.config/distrobox/`) | [[dotfiles]]: their apply rebuilds it when the ini changes |
+| `~/.local/share/containers`: a distrobox | a person's daily box: their CLI and dev tools, in a mutable container that shares their home | an image built in CI (the operator's: `devbox/Containerfile` here), named by an ini in the person's dotfiles (`~/.config/distrobox/`) | [[dotfiles]]: their apply makes the box again when the ini changes |
 | `~`: dotfiles               | config, user CLI tools                             | each person's repo                     | [[dotfiles]]                                     |
 | `~`: data                   | projects, documents, media, downloads              | each person, not in git                | [[you]] (Backup)                                 |
 | `~/.ssh`, `~/.aws`          | ssh keys, cloud creds                              | the vault, through rbw                 | [[you]] (Secrets)                                |

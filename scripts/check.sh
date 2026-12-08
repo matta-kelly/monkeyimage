@@ -11,11 +11,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # 1. The sets, cheapest first. The first failure ends the run.
-sets="dashes units generate"
+sets="dashes devbox units generate"
 
 # 2. Each set's commands.
 # generate: the recipe makes a Containerfile.
 set_generate() { just generate; }
+# devbox: hadolint on devbox/Containerfile, the operator's box image (devbox.yml builds it). Pinned by digest.
+hadolint="ghcr.io/hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d"
+set_devbox() { podman run --rm -i "$hadolint" hadolint - < devbox/Containerfile; }
 # dashes: no em-dash in a note (the house rule).
 set_dashes() { ! git grep -n $'\u2014' -- '*.md' || { echo "dashes: an em-dash in the notes above" >&2; return 1; }; }
 
@@ -39,6 +42,7 @@ sets_for() {
   case "$1" in
     *.md) echo dashes ;;
     files/* | recipes/*) echo units generate ;;
+    devbox/*) echo devbox ;;
     *) echo all ;;
   esac
 }

@@ -24,7 +24,7 @@ The repo is `github.com/matta-kelly/monkeyimage`. It is public and made from [bl
 	- copied into the image at `/usr/share/doc/monkeyworks/`, so every machine carries the docs that match it
 	- public, so they name nothing on my network: a value like a server address is a placeholder
 - checks: every change to the image is checked before it is built, so a broken change never reaches a machine
-	- the check: `scripts/check.sh` (`just check`), the `checks` job in `.github/workflows/checks.yml`. Three sets: dashes (no em-dash in a note), units (each unit the recipe enables has a committed file in `files/system/`, or comes from the base, a package or a stage, named in the script), and generate (`bluebuild generate`: the recipe is valid)
+	- the check: `scripts/check.sh` (`just check`), the `checks` job in `.github/workflows/checks.yml`. Four sets: dashes (no em-dash in a note), devbox (hadolint on `devbox/Containerfile`), units (each unit the recipe enables has a committed file in `files/system/`, or comes from the base, a package or a stage, named in the script), and generate (`bluebuild generate`: the recipe is valid)
 	- the gate: the ruleset on main requires `checks` on the exact commit, so `git land` waits for it, and main never takes a red change
 - signing: the image is signed, so a machine only takes images that came from this repo
 	- `cosign.pub` is in the repo
@@ -33,6 +33,9 @@ The repo is `github.com/matta-kelly/monkeyimage`. It is public and made from [bl
 	- it builds on every push to any branch that changes a file other than `README.md` (a change to `docs/` rebuilds, since the docs are in the image), on pull requests, and daily at 06:00 UTC for Fedora's base updates
 	- it pushes signed images to `ghcr.io/matta-kelly/monkeyimage`, public: `latest`, `<commit>-44`, and `pr-<n>-44` for pull requests (the suffix is the Fedora version)
 	- update size: the image is not rechunked (split into layers that change independently). A rebuild with nothing changed still costs each machine about 248 MB. Rechunking measured worse (457 MB)
+- devbox: a second image here, the operator's daily box for distrobox (`devbox/Containerfile`, on Universal Blue's Arch toolbox): every dev tool, so a machine holds only what runs it. It holds public packages only, nothing that names the network
+	- CI: `.github/workflows/devbox.yml`: it builds on every push that changes it and daily at 05:00 UTC, so Arch's rolling packages stay fresh. Only main pushes it, signed with the same key, to `ghcr.io/matta-kelly/devbox`: `latest`, the day (`20261207`) and `<commit>`
+	- not a required check: a build is too long for a land to wait on, so a red build leaves the last good image on GHCR
 - an offline install ISO can be made from the image ([generate ISO](https://blue-build.org/how-to/generate-iso/))
 - the repo is public, so nothing goes in that names our network or is personal: that goes in each person's [[dotfiles]]
 

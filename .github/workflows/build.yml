@@ -5,8 +5,10 @@ on:
         "00 06 * * *" # build at 06:00 UTC every day
         # (20 minutes after last ublue images start building)
   push:
-    paths-ignore: # docs/ is in the image, so a doc change rebuilds it; the README is not
+    paths-ignore: # docs/ is in the image, so a doc change rebuilds it; the README and the devbox image (devbox.yml) are not
       - "README.md"
+      - "devbox/**"
+      - ".github/workflows/devbox.yml"
 
   pull_request:
   workflow_dispatch: # allow manually triggering builds
