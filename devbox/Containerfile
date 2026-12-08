@@ -6,14 +6,24 @@
 FROM ghcr.io/ublue-os/arch-toolbox:latest
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# From Arch's repos, by what each is for. Arch is rolling, so no versions: the daily build takes the day's packages.
+# podman in the box is podman-remote, the client only: full podman would act on the host's rootless state in the shared
+# /run/user/<uid> (it deletes the host's pause.pid, since the box cannot see the host's processes). pacman never unpacks
+# /usr/bin/podman (NoExtract), so the link to podman-remote holds through an upgrade too.
+RUN sed -i '/^\[options\]/a NoExtract = usr/bin/podman' /etc/pacman.conf
+
+# From Arch's repos, by what each is for. podman is a client of the host's: the box's CONTAINER_HOST names the host's
+# podman.socket, so containers run on the host, not nested in the box. Arch is rolling, so no versions: the daily build
+# takes the day's packages.
 RUN pacman -Syu --noconfirm --needed \
       aws-cli-v2 hcloud kubectl helm helmfile terraform cloudflared openbao github-cli \
       sops age bitwarden-cli \
       nodejs npm pnpm go just go-task direnv jq mise uv git-filter-repo \
+      podman \
       chromium \
       vim btop ripgrep nmap imagemagick rclone immich-go trash-cli sshpass sshfs glow starship \
+ && ln -sf podman-remote /usr/bin/podman \
  && rm -rf /var/cache/pacman/pkg/*
+
 
 # From the AUR: paru builds as a user, never as root, so a build user for this step only, which may run pacman through
 # sudo, as paru does. Each package checks its download's sha256.
