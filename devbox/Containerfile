@@ -22,6 +22,7 @@ RUN pacman -Syu --noconfirm --needed \
       aws-cli-v2 hcloud kubectl helm helmfile terraform cloudflared openbao github-cli \
       sops age bitwarden-cli \
       nodejs npm pnpm go just go-task direnv jq mise uv python git-filter-repo \
+      duckdb python-duckdb \
       podman \
       chromium \
       vim btop ripgrep nmap imagemagick rclone immich-go trash-cli sshpass sshfs glow starship \
