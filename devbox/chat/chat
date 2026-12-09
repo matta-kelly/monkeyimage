@@ -26,10 +26,13 @@ HELP = """chat: open and find agent chats, each in its folder: ~/<domain>/<lead>
       first message. The lead's folder must exist (a PM's folder too, for a worker). A name that is taken is refused.
   chat resume <name> <message> [--json]
       Start a stopped chat again in its own folder, with <message> as its next message.
+  chat close <name> [--json]
+      When its thread is done: stop the chat and remove its folder. A folder that still holds files is refused, with
+      the list of them: move out what is worth keeping, delete the rest, then close again. Its history is kept.
   chat help
       This list.
 
-To attach to a chat, stop it or read its log: claude attach | stop | logs <name>.
+To attach to a chat or read its log: claude attach | logs <name>.
 To move a running session into its folder: type /cd <folder> in it.
 """
 
@@ -83,7 +86,7 @@ def tree() -> list:
 
 
 def result(outcome: str, reason: str, as_json: bool, **more) -> int:
-    ok = outcome in ("created", "unchanged")
+    ok = outcome in ("created", "updated", "unchanged")
     if as_json:
         print(json.dumps({"outcome": outcome, "reason": reason, **more}))
     else:
@@ -179,6 +182,34 @@ def cmd_resume(args: list) -> int:
                   claude=out.stdout.strip())
 
 
+def cmd_close(args: list) -> int:
+    as_json = take_flag(args, "--json")
+    if len(args) != 1:
+        raise Usage("chat close <name>")
+    name = args[0]
+    mine = [s for s in sessions() if s.get("name") == name]
+    if not mine:
+        return result("not_found", f"no session is named {name}: chat ls lists them", as_json)
+    folder = Path(max(mine, key=lambda s: s.get("startedAt") or 0)["cwd"])
+    depth = len(folder.relative_to(home()).parts) if folder.is_relative_to(home()) else 0
+    if depth < 3 or not folder.parent.parent.name.endswith("-lead") and not folder.parent.name.endswith("-lead"):
+        return result("refused", f"{folder} is not a PM's or a worker's folder: chat closes only those", as_json)
+    held = sorted(str(p.relative_to(folder)) for p in folder.rglob("*")) if folder.is_dir() else []
+    if held:
+        return result("refused", f"{folder} still holds files: move out what is worth keeping, delete the rest, "
+                      "then close again", as_json, holds=held)
+    for s in mine:
+        if live(s):
+            out = subprocess.run([claude(), "stop", s.get("id") or name], capture_output=True, text=True)
+            if out.returncode != 0:
+                return result("failed", f"claude did not stop it: {out.stderr.strip() or out.stdout.strip()}",
+                              as_json)
+    if not folder.is_dir():
+        return result("unchanged", f"{name} is closed: its folder is gone", as_json)
+    folder.rmdir()
+    return result("updated", f"{name} is stopped and its folder {folder} is removed; its history is kept", as_json)
+
+
 def take_flag(args: list, flag: str) -> bool:
     if flag in args:
         args.remove(flag)
@@ -187,7 +218,7 @@ def take_flag(args: list, flag: str) -> bool:
 
 
 def main(argv: list) -> int:
-    commands = {"ls": cmd_ls, "open": cmd_open, "resume": cmd_resume}
+    commands = {"ls": cmd_ls, "open": cmd_open, "resume": cmd_resume, "close": cmd_close}
     if not argv or argv[0] in ("help", "-h", "--help"):
         print(HELP, end="")
         return 0

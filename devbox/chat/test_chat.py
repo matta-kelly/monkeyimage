@@ -128,10 +128,45 @@ class Chat(unittest.TestCase):
         self.assertEqual(folders, [(1, "lotus", []), (2, "landl-lead", []), (3, "price-manager", ["price-manager"])])
         self.assertEqual([s["name"] for s in out["outside"]], ["stray"])
 
+    def pm(self, name="price-manager"):
+        folder = self.home / "lotus" / "landl-lead" / name
+        folder.mkdir()
+        return folder
+
+    def test_close_stops_the_chat_and_removes_its_empty_folder(self):
+        folder = self.pm()
+        self.set_sessions([{"name": "price-manager", "id": "p1", "cwd": str(folder), "state": "idle"}])
+        code, out = self.run_chat("close", "price-manager", "--json")
+        self.assertEqual((code, out["outcome"]), (0, "updated"))
+        self.assertFalse(folder.exists())
+        self.assertEqual(self.calls(), [f"{Path.cwd()}|stop p1"])
+
+    def test_close_refuses_a_folder_that_still_holds_files_and_lists_them(self):
+        folder = self.pm()
+        (folder / "report.md").write_text("x")
+        self.set_sessions([{"name": "price-manager", "id": "p1", "cwd": str(folder), "state": "stopped"}])
+        code, out = self.run_chat("close", "price-manager", "--json")
+        self.assertEqual((code, out["outcome"], out["holds"]), (1, "refused", ["report.md"]))
+        self.assertTrue(folder.exists())
+        self.assertEqual(self.calls(), [])
+
+    def test_close_refuses_a_lead_folder(self):
+        lead = self.home / "lotus" / "landl-lead"
+        self.set_sessions([{"name": "landl-lead", "cwd": str(lead), "state": "idle"}])
+        code, out = self.run_chat("close", "landl-lead", "--json")
+        self.assertEqual((code, out["outcome"]), (1, "refused"))
+        self.assertTrue(lead.exists())
+
+    def test_close_of_a_closed_chat_is_unchanged(self):
+        self.set_sessions([{"name": "price-manager", "cwd": str(self.home / "lotus" / "landl-lead" / "price-manager"),
+                            "state": "stopped"}])
+        code, out = self.run_chat("close", "price-manager", "--json")
+        self.assertEqual((code, out["outcome"]), (0, "unchanged"))
+
     def test_help_lists_the_commands(self):
         code, out = self.run_chat("help")
         self.assertEqual(code, 0)
-        for command in ("chat ls", "chat open", "chat resume"):
+        for command in ("chat ls", "chat open", "chat resume", "chat close"):
             self.assertIn(command, out)
 
 
