@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
-      packages: write
+      packages: write # write covers read: the pull of hearsay-bay's private image, which grants this repo Read
     steps:
       # the image is large (about 7.5G with its build layers), so the runner's unused toolchains go first
       - name: Free disk space
@@ -34,6 +34,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # hearsay-bay's image is private: the job's own token reads it, by the package's grant to this repo
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
       # tags: latest, the day (20261207) and the commit, so a machine can pin one day's image or its digest
       - name: Build
         run: |
@@ -43,10 +48,7 @@ jobs:
             -t "$IMAGE:latest" -t "$IMAGE:$day" -t "$IMAGE:${GITHUB_SHA::7}" devbox
       - name: Push
         if: github.ref == 'refs/heads/main'
-        env:
-          TOKEN: ${{ github.token }}
         run: |
-          echo "$TOKEN" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           for tag in latest "$DAY" "${GITHUB_SHA::7}"; do
             podman push --digestfile digest "$IMAGE:$tag"
           done
