@@ -53,6 +53,15 @@ RUN curl -fsSLo /tmp/playwright-core.tgz "https://registry.npmjs.org/playwright-
 RUN printf '%s\n' '#!/bin/sh' 'exec flatpak-spawn --host sudo -n /usr/local/bin/monkeydo "$@"' > /usr/local/bin/monkeydo \
  && chmod 755 /usr/local/bin/monkeydo
 
+# host-spawn: the base's, with no pty when its output is not a terminal, as distrobox-host-exec runs it. distrobox's
+# /etc/profile.d/distrobox_profile.sh reads XAUTHORITY, XAUTHLOCALHOSTNAME, WAYLAND_DISPLAY and DISPLAY from the host by
+# $(host-spawn ...) in a login shell; with a pty, the terminal's bytes come back in the value (a headless seat gave
+# WAYLAND_DISPLAY=c), where with none the value is the host's, or empty, which the script unsets. /usr/local/bin is
+# ahead of /usr/bin on PATH.
+RUN printf '%s\n' '#!/bin/sh' 'if [ -t 1 ]; then exec /usr/bin/host-spawn "$@"; fi' 'exec /usr/bin/host-spawn --no-pty "$@"' \
+      > /usr/local/bin/host-spawn \
+ && chmod 755 /usr/local/bin/host-spawn
+
 LABEL org.opencontainers.image.title="devbox" \
       org.opencontainers.image.description="The operator's daily dev box: every dev tool, for distrobox" \
       org.opencontainers.image.source="https://github.com/matta-kelly/monkeyimage"
