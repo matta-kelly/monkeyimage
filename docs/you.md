@@ -37,7 +37,7 @@ Secrets have one home, and access is deliberate.
 	- the rbw agent holds the unlocked vault and locks it again after an hour
 	- the unlocked vault is never in an environment variable
 - secret files in `~` (SSH keys, cloud creds) come from the vault at `chezmoi apply`, through the rbw templates in your dotfiles
-- a project's secrets: `rbw-run` reads the project's `secrets.toml` and runs a command with those secrets set
+- a project's secrets: an agent reads them from OpenBao; you read your own through `rbw`
 
 ## Backup
 
