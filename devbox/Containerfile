@@ -47,6 +47,12 @@ RUN curl -fsSLo /tmp/playwright-core.tgz "https://registry.npmjs.org/playwright-
  && ln -s "${PLAYWRIGHT_CORE}" /usr/local/lib/playwright-core/current \
  && rm /tmp/playwright-core.tgz
 
+# monkeydo: the host's, not a copy in the box. The same verb runs on the host as root, by its sudo rule (dazoo's
+# etc/sudoers.d/seat-monkeydo), through flatpak-spawn --host and the host's Flatpak session helper, so an agent in the
+# box types `monkeydo status`, and the host's rule decides what passes. flatpak-spawn returns the verb's exit status.
+RUN printf '%s\n' '#!/bin/sh' 'exec flatpak-spawn --host sudo -n /usr/local/bin/monkeydo "$@"' > /usr/local/bin/monkeydo \
+ && chmod 755 /usr/local/bin/monkeydo
+
 LABEL org.opencontainers.image.title="devbox" \
       org.opencontainers.image.description="The operator's daily dev box: every dev tool, for distrobox" \
       org.opencontainers.image.source="https://github.com/matta-kelly/monkeyimage"
