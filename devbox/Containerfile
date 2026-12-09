@@ -31,10 +31,13 @@ RUN pacman -Syu --noconfirm --needed \
 
 # From the AUR: paru builds as a user, never as root, so a build user for this step only, which may run pacman through
 # sudo, as paru does. Each package checks its download's sha256.
+# claude-code: Claude Code, here and nowhere else on a machine, so every agent runs in the box, never on the host. The
+# package puts Anthropic's binary in /opt/claude-code with /usr/bin/claude, a wrapper that turns its self-update off:
+# the daily build brings each new version.
 RUN useradd --create-home build \
  && echo 'build ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/build \
  && runuser -u build -- paru -S --noconfirm --needed --skipreview \
-      herdr-bin herdr-core-bin herdr-app-bin google-cloud-cli visual-studio-code-bin \
+      herdr-bin herdr-core-bin herdr-app-bin google-cloud-cli visual-studio-code-bin claude-code \
  && userdel --remove build \
  && rm /etc/sudoers.d/build \
  && rm -rf /var/cache/pacman/pkg/*
