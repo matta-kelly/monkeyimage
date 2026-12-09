@@ -76,6 +76,10 @@ COPY --from=hearsay-bay /opt/bay/ /opt/bay/
 RUN UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1 \
       uv tool install /opt/bay/hearsay_bay-*.whl
 
+# chat: opens the operator's agent chats, each in its folder of the tree (~/<domain>/<lead>/<pm>), and lists them. A
+# script over claude, with its tests beside it (check.sh's set chat). loke's skill lead is its front end.
+COPY --chmod=755 chat/chat /usr/local/bin/chat
+
 LABEL org.opencontainers.image.title="devbox" \
       org.opencontainers.image.description="The operator's daily dev box: every dev tool, for distrobox" \
       org.opencontainers.image.source="https://github.com/matta-kelly/monkeyimage"

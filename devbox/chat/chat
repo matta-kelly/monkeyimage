@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""chat: opens and finds the operator's agent chats, each in its place in the folder tree.
+
+The tree is in the home folder: ~/<domain>/<lead>/<pm>/<worker>. A domain is a folder that holds lead folders (~/lotus,
+~/loke, ~/devops). A lead folder's name ends in -lead. Each chat runs in its own folder, so its history stays with it:
+Claude Code stores a session's history by the folder it runs in. chat is thin over claude: claude starts, attaches,
+stops and lists the sessions, and chat only puts each one in its place.
+
+Commands and flags: `chat help`. An act gives an outcome and a reason (created, unchanged, refused, not_found, failed).
+Exit 0 on success, 1 on a failure, 2 on a usage error.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HELP = """chat: open and find agent chats, each in its folder: ~/<domain>/<lead>/<pm>[/<worker>]
+
+  chat ls [--json]
+      The tree: each domain, its leads, their PMs and workers, with the session that runs in each folder and its
+      state. Then the sessions that run outside the tree.
+  chat open <domain>/<lead>/<name>[/<worker>] <brief> [--json]
+      Make the chat's folder and start it there in the background, named <name> (or <worker>), with <brief> as its
+      first message. The lead's folder must exist (a PM's folder too, for a worker). A name that is taken is refused.
+  chat resume <name> <message> [--json]
+      Start a stopped chat again in its own folder, with <message> as its next message.
+  chat help
+      This list.
+
+To attach to a chat, stop it or read its log: claude attach | stop | logs <name>.
+To move a running session into its folder: type /cd <folder> in it.
+"""
+
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+LIVE = {"busy", "idle", "running", "blocked", "waiting"}
+
+
+class Usage(Exception):
+    pass
+
+
+def home() -> Path:
+    return Path(os.environ["HOME"])
+
+
+def claude() -> str:
+    return os.environ.get("CHAT_CLAUDE", "claude")
+
+
+def in_devbox() -> bool:
+    return Path(os.environ.get("CHAT_CONTAINERENV", "/run/.containerenv")).exists()
+
+
+def sessions() -> list:
+    """Every session claude knows, background ones that ended included."""
+    out = subprocess.run([claude(), "agents", "--json", "--all"], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(f"claude agents failed: {out.stderr.strip() or out.stdout.strip()}")
+    return json.loads(out.stdout or "[]")
+
+
+def live(s: dict) -> bool:
+    return (s.get("state") or s.get("status")) in LIVE
+
+
+def tree() -> list:
+    """The folders of the tree, as (depth, path): 1 a domain, 2 a lead, 3 a PM, 4 a worker."""
+    found = []
+    for domain in sorted(p for p in home().iterdir() if p.is_dir() and not p.name.startswith(".")):
+        leads = sorted(p for p in domain.iterdir() if p.is_dir() and p.name.endswith("-lead"))
+        if not leads:
+            continue
+        found.append((1, domain))
+        for lead in leads:
+            found.append((2, lead))
+            for pm in sorted(p for p in lead.iterdir() if p.is_dir() and not p.name.startswith(".")):
+                found.append((3, pm))
+                for worker in sorted(p for p in pm.iterdir() if p.is_dir() and not p.name.startswith(".")):
+                    found.append((4, worker))
+    return found
+
+
+def result(outcome: str, reason: str, as_json: bool, **more) -> int:
+    ok = outcome in ("created", "unchanged")
+    if as_json:
+        print(json.dumps({"outcome": outcome, "reason": reason, **more}))
+    else:
+        print(f"{outcome}: {reason}", file=sys.stdout if ok else sys.stderr)
+    return 0 if ok else 1
+
+
+def cmd_ls(args: list) -> int:
+    as_json = take_flag(args, "--json")
+    if args:
+        raise Usage("chat ls takes no arguments")
+    all_sessions = sessions()
+    by_cwd = {}
+    for s in all_sessions:
+        by_cwd.setdefault(s["cwd"], []).append(s)
+    rows, placed = [], set()
+    for depth, path in tree():
+        here = by_cwd.get(str(path), [])
+        placed.add(str(path))
+        rows.append({"depth": depth, "folder": str(path), "sessions": [brief(s) for s in here]})
+    outside = [brief(s) for s in all_sessions if s["cwd"] not in placed and (live(s) or s.get("kind") == "background")]
+    if as_json:
+        print(json.dumps({"tree": rows, "outside": outside}))
+        return 0
+    for r in rows:
+        pad = "    " * (r["depth"] - 1)
+        label = (r["folder"].replace(str(home()), "~", 1) if r["depth"] == 1 else Path(r["folder"]).name) + "/"
+        says = ", ".join(f"{s['name']} ({s['state']})" for s in r["sessions"])
+        print(f"{pad}{label}" + (f"  {says}" if says else ""))
+    if outside:
+        print("\noutside the tree:")
+        for s in outside:
+            print(f"    {s['name']} ({s['state']})  {s['cwd'].replace(str(home()), '~', 1)}")
+    return 0
+
+
+def brief(s: dict) -> dict:
+    return {"name": s.get("name"), "kind": s.get("kind"), "state": s.get("state") or s.get("status"),
+            "id": s.get("id"), "sessionId": s.get("sessionId"), "cwd": s.get("cwd")}
+
+
+def cmd_open(args: list) -> int:
+    as_json = take_flag(args, "--json")
+    if len(args) != 2:
+        raise Usage("chat open <domain>/<lead>/<name>[/<worker>] <brief>")
+    where, first = args
+    parts = where.strip("/").split("/")
+    if len(parts) not in (3, 4) or not all(NAME.match(p) for p in parts):
+        raise Usage("the path is <domain>/<lead>/<name>[/<worker>], each part lowercase letters, digits and dashes")
+    if not parts[1].endswith("-lead"):
+        return result("refused", f"{parts[1]} is not a lead: a lead's folder name ends in -lead", as_json)
+    if not in_devbox():
+        return result("refused", "chat runs in the devbox: distrobox enter devbox, then run it again", as_json)
+    parent = home().joinpath(*parts[:-1])
+    if not parent.is_dir():
+        return result("refused", f"{parent} does not exist: a lead's folder is made once, by the operator, and a "
+                      "worker's PM must be open first", as_json)
+    name, folder = parts[-1], home().joinpath(*parts)
+    for s in sessions():
+        if s.get("name") != name:
+            continue
+        if s.get("cwd") == str(folder):
+            return result("unchanged", f"{name} is already open there: chat resume {name} <message>, or "
+                          f"claude attach {name}", as_json, folder=str(folder))
+        if live(s):
+            return result("refused", f"the name {name} is taken by a session in {s.get('cwd')}", as_json)
+    folder.mkdir(exist_ok=True)
+    out = subprocess.run([claude(), "--bg", "-n", name, first], cwd=folder, capture_output=True, text=True)
+    if out.returncode != 0:
+        return result("failed", f"claude did not start: {out.stderr.strip() or out.stdout.strip()}", as_json)
+    return result("created", f"{name} runs in {folder}: claude attach {name} to see it", as_json,
+                  folder=str(folder), claude=out.stdout.strip())
+
+
+def cmd_resume(args: list) -> int:
+    as_json = take_flag(args, "--json")
+    if len(args) != 2:
+        raise Usage("chat resume <name> <message>")
+    name, message = args
+    mine = [s for s in sessions() if s.get("name") == name]
+    if not mine:
+        return result("not_found", f"no session is named {name}: chat ls lists them", as_json)
+    if any(live(s) for s in mine):
+        return result("unchanged", f"{name} is running: claude attach {name}", as_json)
+    last = max(mine, key=lambda s: s.get("startedAt") or 0)
+    if not Path(last["cwd"]).is_dir():
+        return result("failed", f"its folder {last['cwd']} is gone: open it again with chat open", as_json)
+    out = subprocess.run([claude(), "--resume", last["sessionId"], "--bg", message], cwd=last["cwd"],
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        return result("failed", f"claude did not resume it: {out.stderr.strip() or out.stdout.strip()}", as_json)
+    return result("created", f"{name} runs again in {last['cwd']}", as_json, folder=last["cwd"],
+                  claude=out.stdout.strip())
+
+
+def take_flag(args: list, flag: str) -> bool:
+    if flag in args:
+        args.remove(flag)
+        return True
+    return False
+
+
+def main(argv: list) -> int:
+    commands = {"ls": cmd_ls, "open": cmd_open, "resume": cmd_resume}
+    if not argv or argv[0] in ("help", "-h", "--help"):
+        print(HELP, end="")
+        return 0
+    command, args = argv[0], argv[1:]
+    try:
+        if command not in commands:
+            raise Usage(f"no command {command}")
+        return commands[command](args)
+    except Usage as e:
+        print(f"usage: {e}. chat help lists the commands", file=sys.stderr)
+        return 2
+    except RuntimeError as e:
+        return result("failed", str(e), "--json" in argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
