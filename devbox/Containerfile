@@ -2,10 +2,6 @@
 # Universal Blue's Arch toolbox is the base: Arch made for distrobox, with paru. devbox.yml builds it every day and on a
 # change here, signs it with the repo's key (cosign.pub) and pushes it to ghcr.io/matta-kelly/devbox.
 # A tool goes here, never into a box by hand: a box is made again from this image.
-# bay, hearsay-bay's CLI: its wheel, from the service's image, pinned by tag and digest, so Renovate's docker manager moves
-# it. The package is private: devbox.yml logs in to ghcr.io with the job's own token, which the package grants Read.
-FROM ghcr.io/matta-kelly/hearsay-bay:15@sha256:b2a37f35b35226465e33cc3f4b110c369beef89932cb745e0f9249075355f6d2 AS hearsay-bay
-
 # hadolint ignore=DL3007
 FROM ghcr.io/ublue-os/arch-toolbox:latest
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -69,13 +65,6 @@ RUN printf '%s\n' '#!/bin/sh' 'exec flatpak-spawn --host sudo -n /usr/local/bin/
 RUN printf '%s\n' '#!/bin/sh' 'if [ -t 1 ]; then exec /usr/bin/host-spawn "$@"; fi' 'exec /usr/bin/host-spawn --no-pty "$@"' \
       > /usr/local/bin/host-spawn \
  && chmod 755 /usr/local/bin/host-spawn
-
-# bay: hearsay-bay's CLI, for the agents (loke's skill hearsay-bay). uv installs its wheel (pure Python, httpx its only
-# dependency) as a tool on Arch's python, in /opt/uv/tools, with bay in /usr/local/bin, for every user of the box.
-# BAY_API_URL, the service's address, is not set here: the image is public. Each machine sets it in its box's env.
-COPY --from=hearsay-bay /opt/bay/ /opt/bay/
-RUN UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1 \
-      uv tool install /opt/bay/hearsay_bay-*.whl
 
 LABEL org.opencontainers.image.title="devbox" \
       org.opencontainers.image.description="The operator's daily dev box: every dev tool, for distrobox" \
