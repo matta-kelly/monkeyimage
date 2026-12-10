@@ -20,7 +20,7 @@ RUN pacman -Syu --noconfirm --needed \
       nodejs npm pnpm go just go-task direnv jq mise uv python git-filter-repo \
       duckdb python-duckdb \
       podman \
-      chromium \
+      chromium ffmpeg \
       vim btop ripgrep nmap imagemagick rclone immich-go trash-cli sshpass sshfs glow starship \
  && ln -sf podman-remote /usr/bin/podman \
  && rm -rf /var/cache/pacman/pkg/*
@@ -53,6 +53,30 @@ RUN curl -fsSLo /tmp/playwright-core.tgz "https://registry.npmjs.org/playwright-
  && tar -xzf /tmp/playwright-core.tgz -C "/usr/local/lib/playwright-core/${PLAYWRIGHT_CORE_VERSION}" \
  && ln -s "${PLAYWRIGHT_CORE_VERSION}" /usr/local/lib/playwright-core/current \
  && rm /tmp/playwright-core.tgz
+
+# agent-browser: Vercel's browser CLI, the seat agents' browser tool (the loke skill browser). It drives /usr/bin/chromium
+# (above); its record pipes frames to ffmpeg (above, with the libvpx and x264 encoders). Two pinned downloads of one
+# version: the release's glibc binary, and the npm package for its skill-data/ and skills/, which the binary finds in
+# ../skill-data next to its bin/, so it needs no env. One npm version names both (the release tag is v plus the same
+# number), and the npm package is published from the release, so a version npm has, the release has too. Renovate moves
+# the version, and rehash writes each sha256 under the comment that names its download.
+# renovate: datasource=npm depName=agent-browser
+ARG AGENT_BROWSER_VERSION=0.45.0
+# sha256 of: https://github.com/vercel-labs/agent-browser/releases/download/v${AGENT_BROWSER_VERSION}/agent-browser-linux-x64
+ARG AGENT_BROWSER_BIN_SHA256=5eff2baaabb337ec728e4571ccfb228ad1fb6babce529fcaf7a6062fcdec6087
+# sha256 of: https://registry.npmjs.org/agent-browser/-/agent-browser-${AGENT_BROWSER_VERSION}.tgz
+ARG AGENT_BROWSER_SHA256=81dc341752891b7e47c0c58226a9ecfe563066c5e69fed1628f1e01bc9b789c1
+RUN d="/usr/local/lib/agent-browser/${AGENT_BROWSER_VERSION}" \
+ && curl -fsSLo /tmp/agent-browser "https://github.com/vercel-labs/agent-browser/releases/download/v${AGENT_BROWSER_VERSION}/agent-browser-linux-x64" \
+ && echo "${AGENT_BROWSER_BIN_SHA256}  /tmp/agent-browser" | sha256sum -c - \
+ && curl -fsSLo /tmp/agent-browser.tgz "https://registry.npmjs.org/agent-browser/-/agent-browser-${AGENT_BROWSER_VERSION}.tgz" \
+ && echo "${AGENT_BROWSER_SHA256}  /tmp/agent-browser.tgz" | sha256sum -c - \
+ && mkdir -p "$d/bin" \
+ && tar -xzf /tmp/agent-browser.tgz -C "$d" --strip-components=1 package/skill-data package/skills \
+ && install -m 755 /tmp/agent-browser "$d/bin/agent-browser" \
+ && ln -s "${AGENT_BROWSER_VERSION}" /usr/local/lib/agent-browser/current \
+ && ln -s /usr/local/lib/agent-browser/current/bin/agent-browser /usr/local/bin/agent-browser \
+ && rm /tmp/agent-browser /tmp/agent-browser.tgz
 
 # monkeydo: the host's, not a copy in the box. The same verb runs on the host as root, by its sudo rule (dazoo's
 # etc/sudoers.d/seat-monkeydo), through flatpak-spawn --host and the host's Flatpak session helper, so an agent in the
