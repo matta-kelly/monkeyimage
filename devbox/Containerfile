@@ -4,7 +4,7 @@
 # A tool goes here, never into a box by hand: a box is made again from this image.
 # bay, hearsay-bay's CLI: its wheel, from the service's image, pinned by tag and digest, so Renovate's docker manager moves
 # it. The package is private: devbox.yml logs in to ghcr.io with the job's own token, which the package grants Read.
-FROM ghcr.io/matta-kelly/hearsay-bay:15@sha256:b2a37f35b35226465e33cc3f4b110c369beef89932cb745e0f9249075355f6d2 AS hearsay-bay
+FROM ghcr.io/matta-kelly/hearsay-bay:24@sha256:7a1f5e96375a716a7227b67e96e3b15652ef6dd8080ba269c573bee7e5533249 AS hearsay-bay
 
 # hadolint ignore=DL3007
 FROM ghcr.io/ublue-os/arch-toolbox:latest
