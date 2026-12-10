@@ -41,14 +41,17 @@ RUN useradd --create-home build \
 
 # playwright-core: Playwright's driver for the agents' browser scripts, which import it from
 # /usr/local/lib/playwright-core/current/package and launch /usr/bin/chromium (above). Pinned: the version and the
-# sha256 together, the seat's pin in dazoo's monkeybusiness releases.
-ARG PLAYWRIGHT_CORE=1.65.2
+# sha256 together. Renovate moves the version (the first comment), and its rehash writes the sha256 of the tarball the
+# second comment names, so a bump of the pair needs no hand edit.
+# renovate: datasource=npm depName=playwright-core
+ARG PLAYWRIGHT_CORE_VERSION=1.65.2
+# sha256 of: https://registry.npmjs.org/playwright-core/-/playwright-core-${PLAYWRIGHT_CORE_VERSION}.tgz
 ARG PLAYWRIGHT_CORE_SHA256=7430e43aaff66666975cef27e2268c670d79ad35da50215e654d9cb7be53643e
-RUN curl -fsSLo /tmp/playwright-core.tgz "https://registry.npmjs.org/playwright-core/-/playwright-core-${PLAYWRIGHT_CORE}.tgz" \
+RUN curl -fsSLo /tmp/playwright-core.tgz "https://registry.npmjs.org/playwright-core/-/playwright-core-${PLAYWRIGHT_CORE_VERSION}.tgz" \
  && echo "${PLAYWRIGHT_CORE_SHA256}  /tmp/playwright-core.tgz" | sha256sum -c - \
- && mkdir -p "/usr/local/lib/playwright-core/${PLAYWRIGHT_CORE}" \
- && tar -xzf /tmp/playwright-core.tgz -C "/usr/local/lib/playwright-core/${PLAYWRIGHT_CORE}" \
- && ln -s "${PLAYWRIGHT_CORE}" /usr/local/lib/playwright-core/current \
+ && mkdir -p "/usr/local/lib/playwright-core/${PLAYWRIGHT_CORE_VERSION}" \
+ && tar -xzf /tmp/playwright-core.tgz -C "/usr/local/lib/playwright-core/${PLAYWRIGHT_CORE_VERSION}" \
+ && ln -s "${PLAYWRIGHT_CORE_VERSION}" /usr/local/lib/playwright-core/current \
  && rm /tmp/playwright-core.tgz
 
 # monkeydo: the host's, not a copy in the box. The same verb runs on the host as root, by its sudo rule (dazoo's
