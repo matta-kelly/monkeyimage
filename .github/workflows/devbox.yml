@@ -45,6 +45,7 @@ jobs:
           day=$(date -u +%Y%m%d)
           echo "DAY=$day" >> "$GITHUB_ENV"
           podman build --pull=always -f devbox/Containerfile \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$IMAGE:latest" -t "$IMAGE:$day" -t "$IMAGE:${GITHUB_SHA::7}" devbox
       - name: Push
         if: github.ref == 'refs/heads/main'
