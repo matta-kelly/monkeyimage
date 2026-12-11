@@ -4,6 +4,10 @@
 name: monkeyimage
 description: My Fedora Sway Atomic image.
 
+# the commit this build came from: bluebuild expands $VAR in top-level recipe fields, and the GitHub runner sets GITHUB_SHA. A local build has no such variable, so it keeps the literal text
+labels:
+  org.opencontainers.image.revision: ${GITHUB_SHA}
+
 # official Fedora Sway Atomic, pinned to a release: docs/monkeyimage.md says why
 base-image: quay.io/fedora-ostree-desktops/sway-atomic
 image-version: 44
