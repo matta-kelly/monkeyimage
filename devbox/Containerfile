@@ -84,6 +84,11 @@ RUN d="/usr/local/lib/agent-browser/${AGENT_BROWSER_VERSION}" \
 RUN printf '%s\n' '#!/bin/sh' 'exec flatpak-spawn --host sudo -n /usr/local/bin/monkeydo "$@"' > /usr/local/bin/monkeydo \
  && chmod 755 /usr/local/bin/monkeydo
 
+# rbw: the host's, not a copy in the box. The agent, the unlock and the lock timer are the host's, so one unlock serves
+# the host and the box. flatpak-spawn --host passes stdin, stdout, stderr and the exit status.
+RUN printf '%s\n' '#!/bin/sh' 'exec flatpak-spawn --host /usr/local/bin/rbw "$@"' > /usr/local/bin/rbw \
+ && chmod 755 /usr/local/bin/rbw
+
 # host-spawn: the base's, with no pty when its output is not a terminal, as distrobox-host-exec runs it. distrobox's
 # /etc/profile.d/distrobox_profile.sh reads XAUTHORITY, XAUTHLOCALHOSTNAME, WAYLAND_DISPLAY and DISPLAY from the host by
 # $(host-spawn ...) in a login shell; with a pty, the terminal's bytes come back in the value (a headless seat gave
