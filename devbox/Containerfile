@@ -43,7 +43,7 @@ RUN useradd --create-home build \
 # From npm, as pi's docs say, at a pinned version that Renovate moves. PI_SKIP_VERSION_CHECK: a new version comes with
 # a new box, so pi does not ask to update itself. Its settings, extensions and chats are in the home folder.
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
-ARG PI_VERSION=1.9.0
+ARG PI_VERSION=1.10.0
 RUN npm install -g --no-fund --no-audit "@earendil-works/pi-coding-agent@${PI_VERSION}" \
  && npm cache clean --force \
  && [ "$(pi --version 2>&1 | tail -n 1)" = "$PI_VERSION" ]
