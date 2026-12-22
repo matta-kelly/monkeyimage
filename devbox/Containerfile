@@ -61,11 +61,11 @@ RUN curl -fsSLo /tmp/playwright-core.tgz "https://registry.npmjs.org/playwright-
 # number), and the npm package is published from the release, so a version npm has, the release has too. Renovate moves
 # the version, and rehash writes each sha256 under the comment that names its download.
 # renovate: datasource=npm depName=agent-browser
-ARG AGENT_BROWSER_VERSION=0.45.0
+ARG AGENT_BROWSER_VERSION=0.45.1
 # sha256 of: https://github.com/vercel-labs/agent-browser/releases/download/v${AGENT_BROWSER_VERSION}/agent-browser-linux-x64
-ARG AGENT_BROWSER_BIN_SHA256=5eff2baaabb337ec728e4571ccfb228ad1fb6babce529fcaf7a6062fcdec6087
+ARG AGENT_BROWSER_BIN_SHA256=02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603
 # sha256 of: https://registry.npmjs.org/agent-browser/-/agent-browser-${AGENT_BROWSER_VERSION}.tgz
-ARG AGENT_BROWSER_SHA256=81dc341752891b7e47c0c58226a9ecfe563066c5e69fed1628f1e01bc9b789c1
+ARG AGENT_BROWSER_SHA256=a53242fcac9709ea795726da14d622a2dcdd11a7aa7c82749ce16511ce430526
 RUN d="/usr/local/lib/agent-browser/${AGENT_BROWSER_VERSION}" \
  && curl -fsSLo /tmp/agent-browser "https://github.com/vercel-labs/agent-browser/releases/download/v${AGENT_BROWSER_VERSION}/agent-browser-linux-x64" \
  && echo "${AGENT_BROWSER_BIN_SHA256}  /tmp/agent-browser" | sha256sum -c - \
