@@ -54,9 +54,9 @@ ENV PI_SKIP_VERSION_CHECK=1
 # sha256 together. Renovate moves the version (the first comment), and its rehash writes the sha256 of the tarball the
 # second comment names, so a bump of the pair needs no hand edit.
 # renovate: datasource=npm depName=playwright-core
-ARG PLAYWRIGHT_CORE_VERSION=1.65.2
+ARG PLAYWRIGHT_CORE_VERSION=1.66.1
 # sha256 of: https://registry.npmjs.org/playwright-core/-/playwright-core-${PLAYWRIGHT_CORE_VERSION}.tgz
-ARG PLAYWRIGHT_CORE_SHA256=7430e43aaff66666975cef27e2268c670d79ad35da50215e654d9cb7be53643e
+ARG PLAYWRIGHT_CORE_SHA256=278b23535e0c0047aba3e773dc6733320afcc029d045664ee56b6e0d272ec743
 RUN curl -fsSLo /tmp/playwright-core.tgz "https://registry.npmjs.org/playwright-core/-/playwright-core-${PLAYWRIGHT_CORE_VERSION}.tgz" \
  && echo "${PLAYWRIGHT_CORE_SHA256}  /tmp/playwright-core.tgz" | sha256sum -c - \
  && mkdir -p "/usr/local/lib/playwright-core/${PLAYWRIGHT_CORE_VERSION}" \
