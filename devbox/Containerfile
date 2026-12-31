@@ -49,6 +49,24 @@ RUN npm install -g --no-fund --no-audit "@earendil-works/pi-coding-agent@${PI_VE
  && [ "$(pi --version 2>&1 | tail -n 1)" = "$PI_VERSION" ]
 ENV PI_SKIP_VERSION_CHECK=1
 
+# agy: Google's Antigravity CLI, here and nowhere else on a machine, so every agent runs in the box. One binary from
+# Google's release bucket, at a pinned version. A version is <version>-<execution id>, the bucket's folder name: the id
+# does not follow from the version, so Renovate takes both from Google's release list (the custom datasource
+# antigravity-cli in Renovate's config), and rehash writes the sha256. No `agy install`: it edits shell profiles, which
+# are the dotfiles'. AGY_CLI_DISABLE_AUTO_UPDATE: a new version comes with a new box, so agy does not update itself. Its
+# settings, logins and chats are in the home folder.
+# renovate: datasource=custom.antigravity-cli depName=antigravity-cli
+ARG AGY_VERSION=1.6.7-6098544143237120
+# sha256 of: https://storage.googleapis.com/antigravity-public/antigravity-cli/${AGY_VERSION}/linux-x64/cli_linux_x64.tar.gz
+ARG AGY_SHA256=5b977614001ccb9463753b89073c78ad2a38cb1f28f411512f9f1764e8d7f597
+RUN curl -fsSLo /tmp/agy.tgz "https://storage.googleapis.com/antigravity-public/antigravity-cli/${AGY_VERSION}/linux-x64/cli_linux_x64.tar.gz" \
+ && echo "${AGY_SHA256}  /tmp/agy.tgz" | sha256sum -c - \
+ && tar -xzf /tmp/agy.tgz -C /tmp antigravity \
+ && install -m 755 /tmp/antigravity /usr/bin/agy \
+ && rm /tmp/agy.tgz /tmp/antigravity \
+ && [ "$(AGY_CLI_DISABLE_AUTO_UPDATE=1 agy --version)" = "${AGY_VERSION%%-*}" ]
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=1
+
 # playwright-core: Playwright's driver for the agents' browser scripts, which import it from
 # /usr/local/lib/playwright-core/current/package and launch /usr/bin/chromium (above). Pinned: the version and the
 # sha256 together. Renovate moves the version (the first comment), and its rehash writes the sha256 of the tarball the
