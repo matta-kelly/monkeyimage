@@ -106,6 +106,23 @@ RUN d="/usr/local/lib/agent-browser/${AGENT_BROWSER_VERSION}" \
  && ln -s /usr/local/lib/agent-browser/current/bin/agent-browser /usr/local/bin/agent-browser \
  && rm /tmp/agent-browser /tmp/agent-browser.tgz
 
+# gws: Google Workspace CLI (Gmail, Calendar, Drive, Sheets), at a pinned version that Renovate moves and rehash checks.
+# One tarball from the release (the release tag is v plus the npm version). Installed off PATH at
+# /usr/local/lib/gws/current/bin/gws so a user wrapper on PATH controls auth and destructive verbs.
+# renovate: datasource=npm depName=@googleworkspace/cli
+ARG GWS_VERSION=0.22.5
+# sha256 of: https://github.com/googleworkspace/cli/releases/download/v${GWS_VERSION}/google-workspace-cli-x86_64-unknown-linux-gnu.tar.gz
+ARG GWS_SHA256=de78ecdbd2f1a84cca0063a7ecbc440240fc14b6ebccbb17f4646b792a8c5c1f
+RUN d="/usr/local/lib/gws/${GWS_VERSION}" \
+ && curl -fsSLo /tmp/gws.tgz "https://github.com/googleworkspace/cli/releases/download/v${GWS_VERSION}/google-workspace-cli-x86_64-unknown-linux-gnu.tar.gz" \
+ && echo "${GWS_SHA256}  /tmp/gws.tgz" | sha256sum -c - \
+ && mkdir -p "$d/bin" \
+ && tar -xzf /tmp/gws.tgz -C "$d/bin" ./gws \
+ && chmod 755 "$d/bin/gws" \
+ && ln -s "${GWS_VERSION}" /usr/local/lib/gws/current \
+ && rm /tmp/gws.tgz \
+ && [ "$(/usr/local/lib/gws/current/bin/gws --version | sed -n 1p)" = "gws ${GWS_VERSION}" ]
+
 # monkeydo: the host's, not a copy in the box. The same verb runs on the host as root, by its sudo rule (dazoo's
 # etc/sudoers.d/seat-monkeydo), through flatpak-spawn --host and the host's Flatpak session helper, so an agent in the
 # box types `monkeydo status`, and the host's rule decides what passes. flatpak-spawn returns the verb's exit status.
