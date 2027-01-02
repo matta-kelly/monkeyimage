@@ -3,7 +3,7 @@
 # change here, signs it with the repo's key (cosign.pub) and pushes it to ghcr.io/matta-kelly/devbox.
 # A tool goes here, never into a box by hand: a box is made again from this image.
 # hadolint ignore=DL3007
-FROM ghcr.io/ublue-os/arch-toolbox:latest
+FROM ghcr.io/ublue-os/arch-toolbox:latest@sha256:bfcd9923a9c3b067d2146ea3d5a7d35a9dff782223ef19b874c571b80e0eb908
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # podman in the box is podman-remote, the client only: full podman would act on the host's rootless state in the shared
